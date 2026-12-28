@@ -1,73 +1,73 @@
-# Module Runner
+# Knowledge Lock · 知识锁
 
-让编码 agent 只在自己负责的模块副本里工作，结果经过检查后才通过 Git 合并回正式项目。
+一个 Claude Code 技能：让主代理把写代码的工作交给子代理，并用“知识锁”让每个子代理只专注于自己的模块。
 
-Python 标准库实现，无第三方运行时依赖；包含命令行和本地网页控制台。
+*A Claude Code skill. The main agent cuts the work, tests and decides; each sub-agent gets one module and what its neighbours promise, and puts all its attention into good code.*
 
-![控制台总览](docs/dashboard.png)
+## 核心理念
 
-## 解决什么问题
+**一个代理能做到多好，取决于它知道什么，以及它不必分心去想什么。**
 
-多个 agent 直接修改同一个仓库时，容易越界改动、互相覆盖，也难以追溯结果的来源。Module Runner 把一次任务拆成可检查的步骤：
+把整个项目丢给子代理，它会花大量注意力到处翻找，再根据别人代码“碰巧怎么写”来做决定。知识锁反过来：给它一个小而完整的世界，里面只有两样东西：
+
+- **自己的模块**：在一个全新的文件夹里，可以自由设计。
+- **一把“锁”**：主代理写的任务书，包括目标、已定的决策及理由、核实过的事实、相邻模块的承诺，以及这个领域的专业知识。
+
+锁不靠禁止。需要的东西都在眼前，代理就没有理由去看别处。
+
+## 怎样运作
 
 ```text
-项目 Git 提交 -> 模块副本 + 获准阅读的公开指南 -> agent 执行
-             -> 收集文件，形成候选提交 -> 范围、接口、依赖与项目检查 -> 合并发布
+主代理   划分模块 → 定好模块之间的约定 → 先写验收测试 → 写锁
+脚本     新建文件夹，只放进这个模块 → 启动独立的 Claude Code 进程
+子代理   只读、只写，不运行任何东西；多个模块可以同时进行
+脚本     在项目的私有副本里测试成果，报告改了什么；原项目不变
+主代理   看代码、画面和数据 → 收下 / 发接续消息 / 另起一个代理
 ```
 
-任何一步失败，正式项目都保持原样，日志仍可查看。
+- **写的人不验收，验收的人不写。** 子代理不知道验收测试的存在，它为目标写代码，而不是迎合测试。
+- **读代码看不出来的事交回主代理。** 画面、手感、真实性能，由子代理列出“需要试的”，主代理去看，再把截图或数据发回去。
+- **想改别的模块，就提需求。** 子代理说明想要什么、为什么、预计有多大好处，由主代理实测后决定。
 
-## 关键设计
+## 能做到什么
 
-| 设计 | 做法 | 代码 |
-|---|---|---|
-| 隔离执行 | 每个任务领取一个 500 MB 的空闲分区，以专属受限 Windows 账户运行，结束后清空 | `workspace_runner/volumes.py` |
-| 进程回收 | 任务的全部进程归入同一个 Windows 作业，超时或运行器崩溃时由系统一并结束 | `workspace_runner/launch_agent.ps1` |
-| 受控发布 | 拒绝越界改动、不兼容的接口变更和已过期的依赖 | `workspace_runner/publication.py` |
-| 中断恢复 | 发布中断后可用 `recover` 完成，不抢占仍在运行的任务 | `workspace_runner/service.py` |
-| 模块契约 | 每个模块用公开指南声明产物与版本，读取时附来源收据 | `workspace_runner/contracts.py` |
-| 文档规范 | 内置 Inquiry 技能，新模块文档和本机 Codex 任务都使用它 | `workspace_runner/skills/` |
+以下都是开发过程中的实际试验。每项只做了一两次，说明这样做行得通，不是统计结论。
 
-## 快速开始
+| 试验 | 结果 |
+|---|---|
+| 后端：重做一个订单汇总模块 | 不运行代码的子代理通过了全部 8 个另写的刁钻用例，与能自己测试的子代理相同；用时 37 秒对 57 秒，费用 $0.14 对 $0.19 |
+| 从零新建：银行流水月报工具 | 只给一句需求，主代理自己定约定、写测试、派出子代理；12 个新文件一次通过预先写好的 48 项验收，费用约 $1.4（只算子代理） |
+| 跨模块需求 | 它推算批量接口能把约 600 ms 降到 5–10 ms；主代理按它的约定补上接口，实测 6 ms |
+| 界面：一张商品卡片 | 两轮完成，见下图 |
+| 普通任务里会不会主动派代理 | 任务中都没有提到子代理。技能改写前，三个开发任务全由主代理自己写；改写后，新工具和模块重做都派了出去，约 40 行的小功能仍然自己做，小修改和提问也不受影响 |
 
-需要 Windows、Python 3.11+ 和 Git。
+![左：第一版；右：看过截图之后](docs/card.png)
 
-1. 建立分区和受限账户。脚本默认只预览；实际建立需要管理员 PowerShell：
+左边是子代理没看到画面时写的第一版。主代理看了截图，只告诉它“虚线像一张要剪下来的优惠券”，没有说怎么改。右边是第二版：虚线去掉了，它还自己从截图里发现并修好了圆点中间的小孔。两份原文在 [examples](examples)。
 
-   ```powershell
-   .\tools\setup_workspaces.ps1
-   .\tools\setup_workspaces.ps1 -Apply
-   .\tools\setup_workspaces.ps1 -LockDrives F,G   # 禁止 Agent 访问的数据盘
-   ```
+## 安装
 
-2. 将 `claude.exe` 放到 `C:\ProgramData\ModuleRunner\tools`，再运行 `tools/set_claude_token.ps1` 保存 Agent 的登录凭据。
-3. 建立项目并运行任务：
-
-   ```sh
-   python -m workspace_runner doctor
-   python -m workspace_runner init ../runner-demo --modules identity orders
-   python -m workspace_runner run ../runner-demo orders --prompt "任务描述" --publish
-   python -m workspace_runner ui ../runner-demo --open
-   ```
-
-一次任务的流程：领取空闲分区 -> 复制模块 -> Claude Code 工作 -> 在另一个分区检查结果 -> 合并到正式项目 -> 清空分区。检查不通过时不会合并。
-
-也可以用 `--command-file` 执行普通命令，或在控制台选择“本机 Codex”。
-
-## 测试
+需要 Claude Code、Python 3.11+ 和 Git。
 
 ```sh
-python tools/run_tests.py            # 跳过真实分区测试
-python tools/run_tests.py --volumes  # 包含真实分区测试，以本地替身代替模型
+git clone https://github.com/uah-ddd/isolated-agent-runner.git ~/.claude/skills/knowledge-lock
 ```
 
-## 当前限制
+之后照常提需求就行，Claude 会在合适的时候自己使用它；也可以直接说“用知识锁”，或输入 `/knowledge-lock`。前端、后端、脚本、游戏和文档都适用。
 
-- 独立分区模式不限制网络；Agent 仍可读取 C: 和未锁定的分区，也能读取分配给它的登录凭据。
-- 每个分区只有 500 MB；未限制任务的内存和 CPU。
-- 本机 Codex 模式主要限制写入，读取隔离弱于独立分区。
-- 每个任务独立执行，尚不支持多轮对话；控制台也不能中止运行中的任务。
+| 文件 | 内容 |
+|---|---|
+| [SKILL.md](SKILL.md) | 主代理遵循的全部方法：何时交出去、怎样写锁、怎样验收 |
+| [start_locked.py](start_locked.py) | 启动锁内代理并测试成果，只用 Python 标准库 |
+| [test_start_locked.py](test_start_locked.py) | 脚本自测，用替身代替模型，不产生费用 |
 
-## 文档
+## 限制
 
-早期的设计、使用和验证记录保存在 [docs/history](docs/history/README.md)，其中的 Docker 说明已不适用。
+- 比一个代理独自完成要用更多 token；改动很小时不值得，技能也会让主代理自己做。
+- 质量主要取决于锁写得好不好。锁里的事实错了，结果也会跟着错。
+- 文件夹边界由 Claude Code 的权限保证，用来防止无意越界，不是防恶意代码的沙箱。验收测试以你的用户权限运行。
+- 目前只在 Windows 上测试过；脚本里有 macOS 和 Linux 的处理，但尚未验证。
+
+## 以前的版本
+
+本仓库原来是 Module Runner：用独立分区和受限账户隔离代理的运行器。它保留在标签 [`module-runner`](https://github.com/uah-ddd/isolated-agent-runner/tree/module-runner)。
