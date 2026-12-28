@@ -66,15 +66,27 @@
 
 ![左：第一版；右：看过截图之后](docs/card.png)
 
-左边是子代理没看到画面时写的第一版。主代理看了截图，只告诉它“虚线像一张要剪下来的优惠券”，没有说怎么改。右边是第二版：虚线去掉了，它还自己从截图里发现并修好了圆点中间的小孔。两份原文在 [examples](examples)。
+左边是子代理没看到画面时写的第一版。主代理看了截图，只告诉它“虚线像一张要剪下来的优惠券”，没有说怎么改。右边是第二版：虚线去掉了，它还自己从截图里发现并修好了圆点中间的小孔。
 
 ## 安装
 
-需要 Claude Code、Python 3.11+ 和 Git。
+一条命令，装到你的所有项目（需要 Node.js 22.20+；运行时还需要 Claude Code 和 Python 3.11+）：
+
+```sh
+npx skills add uah-ddd/knowledge-lock -g -a claude-code
+```
+
+- **只装到当前项目**：去掉 `-g`。
+- **更新**：`npx skills update knowledge-lock -g`
+- **卸载**：`npx skills remove knowledge-lock -g`
+
+不用 Node.js 时，直接用 Git（之后在该文件夹里 `git pull` 更新）：
 
 ```sh
 git clone https://github.com/uah-ddd/knowledge-lock.git ~/.claude/skills/knowledge-lock
 ```
+
+装好后新开一个 Claude Code 会话，输入 `/knowledge-lock`，能看到它就说明安装成功。
 
 之后照常提需求就行，Claude 会在合适的时候自己使用它；也可以直接说“用知识锁”，或输入 `/knowledge-lock`。前端、后端、脚本、游戏和文档都适用。
 
@@ -91,10 +103,6 @@ git clone https://github.com/uah-ddd/knowledge-lock.git ~/.claude/skills/knowled
 - 质量主要取决于锁写得好不好。锁里的事实错了，结果也会跟着错。
 - 文件夹边界由 Claude Code 的权限保证，用来防止无意越界，不是防恶意代码的沙箱。验收测试以你的用户权限运行。
 - 目前只在 Windows 上测试过；脚本里有 macOS 和 Linux 的处理，但尚未验证。
-
-## 以前的版本
-
-本仓库原来是 Module Runner：用独立分区和受限账户隔离代理的运行器。它保留在标签 [`module-runner`](https://github.com/uah-ddd/knowledge-lock/tree/module-runner)。
 
 ## 许可证
 
