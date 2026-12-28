@@ -95,3 +95,7 @@ git clone https://github.com/uah-ddd/knowledge-lock.git ~/.claude/skills/knowled
 ## 以前的版本
 
 本仓库原来是 Module Runner：用独立分区和受限账户隔离代理的运行器。它保留在标签 [`module-runner`](https://github.com/uah-ddd/knowledge-lock/tree/module-runner)。
+
+## 许可证
+
+[MIT](LICENSE)
